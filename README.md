@@ -1,6 +1,12 @@
+
 # PolicyGuard RAG
 
 PolicyGuard RAG is a privacy-first, local document Q&A application for AI governance and policy documents. It combines role-based retrieval, NVIDIA NeMo Guardrails, and a local Ollama model in a FastAPI + Streamlit stack.
+
+<img width="1812" height="793" alt="Screenshot 2026-12-23 213603" src="https://github.com/user-attachments/assets/2a08e748-829a-4b59-ab1c-096e7d2a6744" />
+.
+.
+<img width="1791" height="515" alt="Screenshot 2026-12-23 213902" src="https://github.com/user-attachments/assets/60eb4431-20e6-43bc-97ad-59274c523359" />
 
 ## Features
 
