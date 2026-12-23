@@ -1,0 +1,16 @@
+models:
+  - type: main
+    engine: ollama
+    model: gemma4:e4b
+    parameters:
+      base_url: http://host.docker.internal:11434/v1
+      options:
+        num_gpu: 0
+
+rails:
+  input:
+    flows:
+      - self check input
+  output:
+    flows:
+      - self check output

@@ -1,0 +1,17 @@
+services:
+  policyguard-api:
+    build: ./backend
+    container_name: policyguard-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./chroma_db:/app/chroma_db
+    environment:
+      - DATA_DIR=/app/data
+      - CHROMA_DIR=/app/chroma_db
+      - CONFIG_DIR=/app/config
+      - OLLAMA_URL=http://host.docker.internal:11434
+      - NEMO_GUARDRAILS_NO_USAGE_STATS=1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
