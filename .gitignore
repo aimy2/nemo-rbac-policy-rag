@@ -4,3 +4,7 @@ __pycache__/
 .venv/
 venv/
 .env
+uploads/
+.pytest_cache/
+.ruff_cache/
+eval/results/

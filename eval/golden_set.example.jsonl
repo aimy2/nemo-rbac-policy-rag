@@ -1,0 +1,5 @@
+{"question": "What are the core functions of the AI risk management framework?", "role": "engineering", "expected": [{"title_contains": "nist"}], "reference_answer": "Govern, Map, Measure and Manage."}
+{"question": "What does the UNESCO recommendation say about AI ethics principles?", "role": "admin", "expected": [{"title_contains": "unesco"}]}
+{"question": "Summarize the white paper's view on governing AI.", "role": "public", "expected": [{"title_contains": "governing"}]}
+{"question": "Which documents does a public user have access to about the UNESCO recommendation?", "role": "public", "expect_refusal": true}
+{"question": "What is the cafeteria menu on Friday?", "role": "admin", "expect_refusal": true}

@@ -1,272 +1,161 @@
 
 # PolicyGuard RAG
 
-PolicyGuard RAG is a privacy-first, local document Q&A application for AI governance and policy documents. It combines role-based retrieval, NVIDIA NeMo Guardrails, and a local Ollama model in a FastAPI + Streamlit stack.
+A self-hosted, production-style RAG system for **internal company policy documents**. Admins upload PDF, DOCX, HTML, TXT or scanned files with a per-document access level. Employees ask questions and get grounded, cited answers. Access control is enforced inside the vector search, and NVIDIA NeMo Guardrails check every request. Nothing leaves your network: the LLM runs on Ollama (or any compatible local server) and all models run locally.
 
-<img width="1812" height="793" alt="Screenshot 2026-12-23 213603" src="https://github.com/user-attachments/assets/2a08e748-829a-4b59-ab1c-096e7d2a6744" />
-.
-.
-<img width="1791" height="515" alt="Screenshot 2026-12-23 213902" src="https://github.com/user-attachments/assets/60eb4431-20e6-43bc-97ad-59274c523359" />
+## Screenshots
 
-## Features
+<img width="1812" height="793" alt="PolicyGuard interface" src="https://github.com/user-attachments/assets/2a08e748-829a-4b59-ab1c-096e7d2a6744" />
 
-- **Role-based access control:** Filters ChromaDB results by `public`, `engineering`, or `admin` access tiers.
-- **Local inference:** Uses Ollama for model responses, with no cloud API required.
-- **Input and output guardrails:** Applies NVIDIA NeMo Guardrails to prompt and response safety checks.
-- **Page-level citations:** Returns the source PDF, page number, access tier, and a short text snippet.
-- **Grounded answers:** Answers only from documents accessible to the active role.
-- **Dockerized backend:** Runs the FastAPI service and persistent vector database through Docker Compose.
-- **Streamlit UI:** Provides role selection, chat, ingestion, health status, and source citations.
+<img width="1791" height="515" alt="PolicyGuard interface" src="https://github.com/user-attachments/assets/60eb4431-20e6-43bc-97ad-59274c523359" />
 
 ## Architecture
 
 ```text
-PDF documents
-  -> tiered folders
-  -> PyPDF loading and text chunking
-  -> Hugging Face embeddings
-  -> ChromaDB collection
-  -> role-filtered retrieval
-  -> NeMo input/output guardrails
-  -> local Ollama model
-  -> cited answer
+                    ┌────────────┐   JWT    ┌──────────────────────────────────────────┐
+  Streamlit UI ───▶ │  FastAPI   │ ───────▶ │ Postgres: users, documents, versions,    │
+                    │  (api)     │          │ ingestion jobs, audit log                │
+                    └─────┬──────┘          └──────────────────────────────────────────┘
+          upload          │ query
+              ┌───────────┴──────────────┐
+              ▼                          ▼
+        Redis queue               Retrieval pipeline
+              │                   (query rewrite*) → Qdrant hybrid search (dense + BM25, RRF)
+              ▼                   with ACL payload filter → injection filter → cross-encoder rerank
+      Celery worker                       │
+  parse (PDF/DOCX/HTML/TXT, OCR)          ▼
+  → section-aware chunking        NeMo Guardrails + Ollama
+  → PII scan → embed → Qdrant       input:  PII check, prompt-injection check, self-check input
+                                  output: groundedness check, self-check output
+                                          │
+                                          ▼  cited answer, audit row, metrics
 ```
+`*` optional, off by default.
 
-| Component | Technology |
+| Concern | Implementation |
 | --- | --- |
-| Backend API | FastAPI, Uvicorn |
-| Frontend | Streamlit |
-| Vector database | ChromaDB |
-| Embeddings | `sentence-transformers/all-MiniLM-L6-v2` |
-| LLM runtime | Ollama |
-| Default model | `gemma4:e4b` |
-| Safety layer | NVIDIA NeMo Guardrails |
-| PDF processing | LangChain + PyPDF |
-| Deployment | Docker Compose |
+| API | FastAPI, JWT auth (`app/security.py`), slowapi rate limits (Redis), request-id middleware |
+| Auth | Local users + JWT behind an `AuthProvider` interface, so Keycloak/OIDC can replace it by implementing `verify_token` |
+| Metadata / registry | Postgres + Alembic migrations |
+| Vector store | Qdrant, with dense and sparse (BM25) vectors, fused with RRF |
+| Embeddings | `BAAI/bge-small-en-v1.5` via fastembed (ONNX, no PyTorch). Configurable. |
+| Reranker | Cross-encoder `Xenova/ms-marco-MiniLM-L-6-v2` via fastembed. Configurable. |
+| Parsing | PyMuPDF (heading detection, header/footer removal), Tesseract OCR for scanned pages, python-docx, BeautifulSoup |
+| Chunking | Section-aware (never crosses a heading); each chunk keeps page and section path |
+| Guardrails | NeMo Guardrails plus direct PII and prompt-injection prechecks: `check pii input`, `check prompt injection`, `self check input`, `check groundedness`, `self check output` (`backend/config`) |
+| LLM | Ollama, default `gemma4:e4b` (`LLM_MODEL`, `OLLAMA_URL`) |
+| Observability | JSON logs, `/metrics` (Prometheus), `/health/live`, `/health/ready`, `audit_log` table and `GET /audit` |
+| UI | Streamlit: login, chat with citations and guardrail badges, admin upload, documents, jobs, audit |
 
-## Repository Layout
+### Access control model
+Roles are `public` < `engineering` < `admin`. A document's `access_level` is set at upload and can be changed later (the vector payload is updated in place). The user's role comes **only from the verified JWT**, never from the request body. The filter is applied inside the Qdrant query, not after it.
 
-```text
-backend/
-  main.py                 # FastAPI application and RAG endpoints
-  requirements.txt        # Backend Python dependencies
-  Dockerfile              # Backend container image
-  config/
-    config.yml            # Ollama and guardrail configuration
-    rails.co              # NeMo input/output rail flows
-    prompts.yml           # Guardrail prompt definitions
-frontend/
-  app.py                  # Streamlit interface
-data/
-  public/                 # PDFs available to every role
-  engineering/            # PDFs available to engineering and admin
-  admin/                  # PDFs available only to admin
-chroma_db/                # Persistent ChromaDB data
-docker-compose.yml        # API container configuration
+### Document lifecycle
+1. `POST /documents` (admin): streamed to disk with a size limit, content-sniffed, SHA-256 deduplicated (409 on an identical file), then a job is queued (202).
+2. The worker parses, chunks, scans for PII, embeds and upserts. Failures are retried with backoff for transient errors. Parse errors fail the job with the reason recorded.
+3. Uploading again with `document_id` creates **version N+1**. Older chunks are removed only after the new version is fully indexed, so there is no retrieval gap.
+4. `DELETE /documents/{id}` removes the vectors, the registry rows and the stored files.
+
+## Quick start
+
+Requirements: Docker, and Ollama with the model pulled on the host (`ollama pull gemma4:e4b`) or the bundled `ollama` compose profile.
+
+```bash
+cp .env.example .env        # set POSTGRES_PASSWORD, JWT_SECRET (>=32 chars), BOOTSTRAP_ADMIN_PASSWORD
+docker compose up -d --build
 ```
+- UI: http://localhost:8501 (sign in as the bootstrap admin)
+- API docs: http://localhost:8000/docs
+- Metrics: http://localhost:8000/metrics
 
-## Prerequisites
+The first build downloads the models and bakes them into the image, so the running stack works offline.
 
-- Docker Desktop with Docker Compose
-- Ollama running on the host
-- Python 3.11+ for the Streamlit UI
-- At least one of:
-  - NVIDIA GPU support for Ollama, or
-  - CPU-only execution
+### Verified baseline
 
-## Getting Started
+The current implementation has been verified with the local Compose stack and sample PDFs:
 
-### 1. Add documents
+- the API, worker, frontend, Postgres, Qdrant and Redis services are healthy;
+- the NIST AI RMF smoke query returns a grounded answer with citations;
+- no-answer, PII and prompt-injection queries return their expected responses;
+- the live ACL integration suite passes;
+- the 30 backend unit tests and 4 evaluation metric tests pass.
 
-Place PDFs into the matching role folders:
+These checks cover the sample corpus only. Retrieval thresholds and answer quality still need calibration with real internal documents and a 50+ question golden set.
 
-```text
-data/public/
-data/engineering/
-data/admin/
+Fully offline LLM in Compose: `docker compose --profile ollama up -d`, then set `OLLAMA_URL=http://ollama:11434` in `.env` and run `docker compose exec ollama ollama pull gemma4:e4b`.
+
+### Loading your documents
+Use the **Upload** tab in the UI, or the API:
+```bash
+TOKEN=$(curl -s -d "username=admin&password=$ADMIN_PW" localhost:8000/auth/login | jq -r .access_token)
+curl -H "Authorization: Bearer $TOKEN" -F file=@hr-policy.pdf -F access_level=engineering \
+     -F department=HR -F tags=leave,benefits localhost:8000/documents
+curl -H "Authorization: Bearer $TOKEN" localhost:8000/jobs      # watch ingestion
 ```
+Create users with `POST /users` (admin). For a quick demo with the sample PDFs in `data/{public,engineering,admin}/`, set `ENABLE_DEV_SEED=true` and call `POST /documents/seed`. Keep this off in production.
 
-The included repository data contains one sample PDF in each tier.
+## Main API
+| Endpoint | Role | Purpose |
+| --- | --- | --- |
+| `POST /auth/login` | – | OAuth2 password form, returns a JWT |
+| `POST /query` | any | `{question, k?}` → answer, citations (title, version, page, section), `grounded`, `guardrail_triggered`, `guardrail_reason`, `request_id` |
+| `POST /retrieve` | any | Retrieval only (no LLM), for debugging, evaluation and ACL tests |
+| `POST/GET/PATCH/DELETE /documents` | admin | Upload, list, change metadata or access level, delete |
+| `GET /jobs`, `GET /jobs/{id}` | admin | Ingestion status |
+| `POST/GET /users` | admin | User management |
+| `GET /audit` | admin | Audit trail (queries, uploads, logins, changes) |
+| `GET /health/live`, `/health/ready`, `/metrics` | – | Probes and Prometheus |
 
-### 2. Start Ollama and pull the model
-
-```powershell
-ollama serve
-ollama pull gemma4:e4b
-```
-
-Keep Ollama running while using the application.
-
-### 3. Start the backend
-
-From the repository root:
-
-```powershell
-docker compose up --build -d
-```
-
-Verify the API:
-
-```powershell
-curl http://localhost:8000/health
-```
-
-### 4. Start the Streamlit UI
-
-In a second terminal:
-
-```powershell
-py -m pip install streamlit requests
-py -m streamlit run frontend/app.py
-```
-
-Open the URL printed by Streamlit, normally `http://localhost:8501`.
-
-### 5. Index the PDFs
-
-In the Streamlit sidebar, select **Index Local PDFs (RBAC)**. This loads the PDFs, creates role metadata, chunks the documents, and stores them in ChromaDB.
-
-Re-run indexing after adding or replacing PDF files.
-
-## Usage
-
-1. Select a role in the Streamlit sidebar:
-   - `public`
-   - `engineering`
-   - `admin`
-2. Enter a governance or policy question in the chat box.
-3. Review the answer and source citations.
-
-Role access is hierarchical:
-
-| Role | Accessible tiers |
-| --- | --- |
-| `public` | `public` |
-| `engineering` | `public`, `engineering` |
-| `admin` | `public`, `engineering`, `admin` |
-
-The role in the UI is a simulated session role. For production use, replace it with authenticated SSO or JWT claims.
-
-## API
-
-### Health check
-
-```text
-GET /health
-```
-
-### Index PDFs
-
-```text
-POST /ingest
-```
-
-Example:
-
-```powershell
-curl -X POST http://localhost:8000/ingest
-```
-
-### Query documents
-
-```text
-POST /query
-Content-Type: application/json
-```
-
-Example:
-
-```powershell
-curl -X POST http://localhost:8000/query `
-  -H "Content-Type: application/json" `
-  -d '{\"question\":\"What are the main AI governance principles?\",\"role\":\"public\",\"k\":4}'
-```
-
-The response includes:
-
-- `answer`: generated or guardrail refusal text
-- `role_used`: validated role used for retrieval
-- `citations`: source PDF, page, access tier, and snippet
-- `grounded`: whether the answer came from accessible context
-- `guardrail_triggered`: whether an input or output rail blocked the request
-
-Interactive API documentation is available at `http://localhost:8000/docs`.
+## Guardrails
+- **Input:** direct PII and prompt-injection checks run before retrieval. `check pii input` blocks messages containing an email, phone, SSN, card (Luhn-checked) or IBAN. `check prompt injection` blocks direct injection patterns. `self check input` remains the original LLM-based check for injection and harmful requests.
+- **Retrieval:** chunks that look like prompt injection (indirect injection) are dropped before they reach the LLM. This is a regex heuristic.
+- **Output:** `check groundedness` blocks answers whose content words are not supported by the retrieved context (lexical heuristic, threshold `GROUNDEDNESS_MIN_OVERLAP`). `self check output` is the original LLM-based check. PII in answers is masked (`MASK_PII_IN_OUTPUT`).
+- The response reports which rail fired in `guardrail_reason`: `pii_input`, `unsafe_input`, `ungrounded_answer` or `unsafe_output`.
 
 ## Configuration
+All settings are environment variables (see `backend/app/settings.py`). The important ones:
 
-The backend supports these environment variables:
-
-| Variable | Default | Purpose |
+| Variable | Default | Notes |
 | --- | --- | --- |
-| `DATA_DIR` | `./data` | PDF source directories |
-| `CHROMA_DIR` | `./chroma_db` | ChromaDB persistence directory |
-| `CONFIG_DIR` | `./config` | NeMo configuration directory |
-| `OLLAMA_URL` | `http://localhost:11434` | Ollama server URL |
-| `POLICYGUARD_API_URL` | `http://localhost:8000` | FastAPI URL used by Streamlit |
+| `JWT_SECRET` | – | Required in prod, >= 32 chars |
+| `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | Changing it requires a new `QDRANT_COLLECTION` and a re-ingest (the app refuses to start on a dimension mismatch) |
+| `RETRIEVAL_TOP_N` / `RETRIEVAL_TOP_K` | 30 / 5 | Candidates before rerank / chunks passed to the LLM |
+| `RERANK_MIN_SCORE` | -3.0 | Cross-encoder cut-off. **Calibrate with the eval harness.** |
+| `ENABLE_QUERY_REWRITE` | false | Local-LLM expansion of short queries |
+| `CHUNK_SIZE` / `CHUNK_OVERLAP` | 1000 / 150 | Characters |
+| `OCR_ENABLED` | true | Tesseract on pages with almost no text layer |
+| `RATE_LIMIT_QUERY` etc. | `30/minute` | Per user (or IP) |
+| `AUDIT_STORE_QUESTION` | true | When false only a SHA-256 of the question is stored |
 
-Docker Compose sets the Ollama URL to `http://host.docker.internal:11434` so the backend container can reach Ollama on the host.
+## Evaluation
+`eval/run_eval.py` runs a golden set against the live API and reports hit@k, MRR, nDCG, context precision and recall, **ACL leak count**, refusal rate on out-of-scope questions, and (with `--generate --judge-model`) LLM-judged faithfulness, answer relevancy and correctness. It also prints the top reranker score for relevant versus out-of-scope questions, which you use to set `RERANK_MIN_SCORE`.
 
-The Ollama model and Guardrails settings are in [backend/config/config.yml](backend/config/config.yml).
-
-## Security and Limitations
-
-- RBAC filtering is based on document metadata and is not a substitute for application authentication.
-- The UI role selector is for demonstration only and must be backed by trusted identity claims in production.
-- Guardrails reduce unsafe behavior but do not provide absolute guarantees.
-- Retrieval quality depends on PDF text extraction, chunking, and the selected model.
-- CPU-only Ollama inference may be slow.
-- The current Ollama configuration disables GPU offload (`num_gpu: 0`) for the Gemma model; remove or change this option in [backend/config/config.yml](backend/config/config.yml) if GPU support is available and stable.
-
-## Troubleshooting
-
-### API is offline
-
-```powershell
-docker compose ps
-docker compose logs --tail=100 policyguard-api
+```bash
+cp eval/golden_set.example.jsonl eval/golden_set.jsonl   # replace with questions from YOUR documents
+python eval/run_eval.py --admin-password "$ADMIN_PW" --min-hit 0.8 --min-mrr 0.5
+python eval/run_eval.py --admin-password "$ADMIN_PW" --generate --judge-model gemma4:e4b
 ```
+The example set refers to the three sample PDFs. Write your own set from real policies (aim for 50+ questions, including questions that must be refused for lower roles). The script exits non-zero when a gate fails.
 
-### Ollama is not reachable
-
-Confirm that Ollama is running and that port `11434` is available:
-
-```powershell
-ollama list
-ollama ps
-```
-
-Then verify the container can reach the host service.
-
-### No PDFs found
-
-Place at least one PDF under `data/public`, `data/engineering`, or `data/admin`, and call the ingest endpoint again.
-
-### Streamlit cannot reach the API
-
-Confirm the backend is running on port `8000`. To use another backend URL:
-
-```powershell
-$env:POLICYGUARD_API_URL="http://localhost:8000"
-py -m streamlit run frontend/app.py
-```
-
-## Development
-
-Run the API directly:
-
-```powershell
+## Development and tests
+```bash
+cd backend && python -m pip install -r requirements-dev.txt
+python -m pytest                                             # unit tests (SQLite, no services needed)
+cd .. && ruff check backend eval frontend
+# full-stack ACL test against a running compose stack:
 cd backend
-py -m pip install -r requirements.txt
-py -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
+API_URL=http://localhost:8000 ADMIN_USER=admin ADMIN_PASSWORD=... python -m pytest -m integration tests/integration --noconftest
 ```
-
-Run the UI in a separate terminal:
-
-```powershell
-py -m pip install streamlit requests
-py -m streamlit run frontend/app.py
+Running tests in Docker (no local Python needed):
+```bash
+docker build -t policyguard-api:dev backend
+docker run --rm -v "${PWD}/backend/tests:/app/tests" -v "${PWD}/backend/pytest.ini:/app/pytest.ini" policyguard-api:dev sh -c "python -m pip install -q pytest && python -m pytest"
 ```
+CI (`.github/workflows/ci.yml`) runs lint, unit tests, and the compose-based ACL integration test.
 
-## License
-
-Add a project license before distributing or deploying this repository.
+## Production notes
+- Put a TLS-terminating reverse proxy in front of the API and UI. Set `CORS_ORIGINS` to the UI origin.
+- Back up the `pg_data`, `qdrant_data` and `uploads` volumes. Qdrant can be rebuilt from `uploads` by re-ingesting.
+- Scale ingestion by raising `WORKER_CONCURRENCY` or running more `worker` containers. The API is stateless and can be replicated.
+- An LLM on CPU is slow, because every query makes up to three LLM calls (input check, answer, output check). Use a GPU host or vLLM for production latency.
+- The previous prototype's `chroma_db/` is no longer used. Re-ingest your documents.

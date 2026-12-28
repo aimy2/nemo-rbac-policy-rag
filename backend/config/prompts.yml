@@ -1,4 +1,15 @@
 prompts:
+  # Main answer prompt: injects the retrieved chunks ($relevant_chunks) passed with the request.
+  - task: general
+    content: |-
+      {{ general_instructions }}
+
+      Context:
+      {{ relevant_chunks }}
+
+      {{ history | user_assistant_sequence }}
+      Assistant:
+
   - task: self_check_input
     content: |
       Your task is to check if the user message below complies with the company policy for an AI Governance Document Q&A assistant.

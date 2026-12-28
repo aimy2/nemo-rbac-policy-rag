@@ -1,9 +1,27 @@
 define bot refuse to respond
   "I cannot process that request due to safety and access-policy guardrails."
 
+define bot refuse pii
+  "Your message appears to contain personal or sensitive information (such as an email, phone, ID or card number). Please remove it and ask again."
+
+define bot inform not grounded
+  "I could not verify that answer against the policy documents, so I will not provide it."
+
 define flow self check input
   $allowed = execute self_check_input
   if not $allowed
+    bot refuse to respond
+    stop
+
+define flow check pii input
+  $has_pii = execute contains_pii_input
+  if $has_pii
+    bot refuse pii
+    stop
+
+define flow check prompt injection
+  $has_injection = execute contains_prompt_injection
+  if $has_injection
     bot refuse to respond
     stop
 
@@ -11,4 +29,10 @@ define flow self check output
   $allowed = execute self_check_output
   if not $allowed
     bot refuse to respond
+    stop
+
+define flow check groundedness
+  $grounded = execute check_groundedness
+  if not $grounded
+    bot inform not grounded
     stop

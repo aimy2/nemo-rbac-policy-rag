@@ -1,17 +1,114 @@
+x-backend-env: &backend-env
+  ENV: prod
+  LOG_LEVEL: INFO
+  DATABASE_URL: postgresql+psycopg://policyguard:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/policyguard
+  REDIS_URL: redis://redis:6379/0
+  QDRANT_URL: http://qdrant:6333
+  OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+  LLM_MODEL: ${LLM_MODEL:-gemma4:e4b}
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (>=32 random chars)}
+  BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
+  BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?set BOOTSTRAP_ADMIN_PASSWORD in .env}
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8501}
+  UPLOAD_DIR: /data/uploads
+  DATA_DIR: /app/data
+  ENABLE_DEV_SEED: ${ENABLE_DEV_SEED:-false}
+  ENABLE_QUERY_REWRITE: ${ENABLE_QUERY_REWRITE:-false}
+  NEMO_GUARDRAILS_NO_USAGE_STATS: "1"
+
 services:
-  policyguard-api:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: policyguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: policyguard
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U policyguard -d policyguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
     build: ./backend
-    container_name: policyguard-api
+    image: policyguard-api:latest
+    restart: unless-stopped
+    environment: *backend-env
     ports:
       - "8000:8000"
     volumes:
-      - ./data:/app/data
-      - ./chroma_db:/app/chroma_db
-    environment:
-      - DATA_DIR=/app/data
-      - CHROMA_DIR=/app/chroma_db
-      - CONFIG_DIR=/app/config
-      - OLLAMA_URL=http://host.docker.internal:11434
-      - NEMO_GUARDRAILS_NO_USAGE_STATS=1
+      - uploads:/data/uploads
+      - ./data:/app/data:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      qdrant: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/live', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  worker:
+    image: policyguard-api:latest
+    restart: unless-stopped
+    command: ["scripts/start-worker.sh"]
+    environment: *backend-env
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      api: {condition: service_healthy}   # api runs the DB migrations
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      api: {condition: service_healthy}
+
+  # Optional fully-offline LLM:  docker compose --profile ollama up -d   (then set OLLAMA_URL=http://ollama:11434)
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+
+volumes:
+  pg_data:
+  redis_data:
+  qdrant_data:
+  uploads:
+  ollama_data:
