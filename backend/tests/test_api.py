@@ -21,6 +21,22 @@ def test_login_rejects_bad_password(client):
     assert r.status_code == 401
 
 
+def test_startup_seeds_demo_documents_when_enabled(db_engine, monkeypatch):
+    import app.main as main
+    from fastapi.testclient import TestClient
+
+    accepted_by = []
+    monkeypatch.setattr(get_settings(), "enable_dev_seed", True)
+    monkeypatch.setattr(
+        main, "seed_demo_documents", lambda db, uploaded_by: accepted_by.append(uploaded_by) or []
+    )
+
+    with TestClient(main.app):
+        pass
+
+    assert accepted_by == ["admin"]
+
+
 def test_endpoints_require_token(client):
     assert client.post("/query", json={"question": "hi"}).status_code == 401
     assert client.get("/documents").status_code == 401

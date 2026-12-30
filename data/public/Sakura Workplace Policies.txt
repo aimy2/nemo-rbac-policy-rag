@@ -1,0 +1,28 @@
+SAKURA COMPANY POLICY - WORKPLACE BASICS
+Classification: Public to all Sakura workspace users
+Status: Fictional portfolio demonstration; these example rules are not real employment terms or legal advice.
+
+Working schedule
+The sample Sakura office operates Monday through Friday. Standard collaboration hours are 09:30 to 18:00 Japan Standard Time (JST), with a one-hour lunch break. Core collaboration hours are 10:00 to 16:00 JST. Teams may agree on different schedules with their manager, provided customer coverage and local employment requirements are respected.
+
+Weekly days off and company holidays
+Saturday and Sunday are the standard weekly days off. The company also observes Japan's national public holidays and publishes any additional Sakura closure days in the annual holiday calendar. If a public holiday falls on a weekend, the observed day follows the calendar issued by People Operations. Employees supporting a customer on a day off should arrange compensating time off with their manager.
+
+Paid leave
+For this fictional example, a full-time employee receives 15 paid annual-leave days for each complete year of service, up to a maximum balance of 20 days. Leave for a partial first year is prorated. Annual leave should be requested in the HR portal at least five working days ahead where practical; urgent or unexpected needs should be raised with the manager as soon as possible. Managers should plan coverage and should not discourage employees from taking their available leave.
+
+Sick and family leave
+The sample policy provides five paid sick days per calendar year. Notify your manager before the scheduled start time when possible; no diagnosis should be posted in a team channel. Family, parental, and other statutory leave are handled confidentially by People Operations under the applicable local rules. Contact People Operations for the official process and current entitlements.
+
+Flexible work and attendance
+Employees may work remotely with their manager's agreement. Protect company information in public places, use approved devices, and follow the security policy when connecting remotely. Teams should record schedule changes in the shared calendar so colleagues know when someone is available.
+
+Organization hierarchy
+The example reporting structure is:
+1. Chief Executive Officer (CEO), accountable for company strategy.
+2. Department directors, accountable for department goals and budgets.
+3. Team managers, accountable for delivery, staffing, and employee support.
+4. Team leads, coordinating technical or operational work within a team.
+5. Individual contributors, delivering work within their role and raising risks.
+
+For a work question, start with your team lead or manager. Contact the department director if the issue spans teams or needs escalation. People Operations handles leave and workplace-process questions; Security handles suspected security incidents. This public summary applies to all Sakura workspace roles.

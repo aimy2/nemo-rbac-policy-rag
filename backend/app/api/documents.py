@@ -12,7 +12,7 @@ from app.models import Document, IngestionJob
 from app.roles import ACCESS_LEVELS
 from app.schemas import DocumentDetail, DocumentOut, DocumentPatch, JobOut, UploadAccepted
 from app.security import Principal, require_admin
-from app.services import audit, metrics, uploads, vectorstore
+from app.services import audit, demo_seed, metrics, uploads, vectorstore
 from app.settings import get_settings
 from app.worker.celery_app import celery_app
 
@@ -73,24 +73,7 @@ def seed_sample_documents(db: Session = Depends(get_db), admin: Principal = Depe
     """Dev only: ingest data/{public,engineering,admin}/* using the folder name as access level."""
     if not _s.enable_dev_seed:
         raise HTTPException(404, "Seeding disabled (set ENABLE_DEV_SEED=true)")
-    accepted: List[UploadAccepted] = []
-    for level in ACCESS_LEVELS:
-        folder = _s.data_dir / level
-        if not folder.is_dir():
-            continue
-        for path in sorted(p for p in folder.iterdir() if p.is_file()):
-            try:
-                with open(path, "rb") as fh:
-                    doc, ver, job = uploads.create_upload(
-                        db, fileobj=fh, filename=path.name, uploaded_by=admin.username, access_level=level
-                    )
-            except HTTPException as exc:
-                if exc.status_code in (409, 415):
-                    continue  # already ingested / unsupported
-                raise
-            _enqueue(job.id)
-            accepted.append(UploadAccepted(document_id=doc.id, version=ver.version, job_id=job.id))
-    return accepted
+    return demo_seed.seed_demo_documents(db, admin.username)
 
 
 @router.get("/documents", response_model=List[DocumentOut])

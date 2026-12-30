@@ -1,0 +1,30 @@
+SAKURA INTERNAL - ADMIN ONLY
+Classification: Highly confidential demo material
+Audience: Sakura administrators only
+Status: Fictional portfolio demonstration; every organization, agreement, and amount below is invented.
+
+Purpose
+This document contains example commercial and compensation facts for testing document-level access control in Sakura RAG. It is not a real company record and must not be used to make business, compensation, or investment decisions.
+
+Partnership: Kiku Systems (fictional)
+Sakura's illustrative cloud infrastructure partnership with Kiku Systems is in a confidential renewal discussion. The proposed term is 1 July 2026 through 30 June 2028. The planning ceiling is USD 420,000 per year, billed quarterly, with a service-credit cap of 12 percent of annual fees. The draft includes a 99.95 percent monthly availability target and a 30-day remediation window. No renewal is approved until the Sakura finance lead and chief operating officer sign the final order form.
+
+Partnership: Lantern Analytics Cooperative (fictional)
+The data-enrichment pilot has a not-to-exceed budget of USD 96,000 for six months. The current draft requires Lantern to delete Sakura-provided data within 30 days after pilot termination and prohibits model training on that data. Security review and a signed data-processing addendum are conditions to launch. The pilot is in evaluation and is not a committed purchase.
+
+Illustrative annual compensation bands
+All amounts are invented annual base-pay ranges in USD for a hypothetical 2026 planning exercise. They exclude bonuses, equity, benefits, and local adjustments.
+- Associate: 72,000 to 94,000
+- Engineer: 105,000 to 148,000
+- Senior engineer: 145,000 to 190,000
+- Engineering lead: 175,000 to 225,000
+- Department director: 205,000 to 270,000
+
+Compensation planning rules
+Managers may discuss role scope and the published band with their team, but individual compensation decisions are restricted to the employee, their manager, People Operations, and authorized administrators. A proposed salary adjustment above 8 percent or outside the relevant band requires People Operations and finance approval. The example performance bonus pool is capped at 7 percent of annual base payroll and is not guaranteed compensation.
+
+Illustrative finance outlook
+The fictional FY2026 operating plan assumes USD 8.4 million in revenue, USD 7.9 million in operating expenses, and a USD 0.5 million operating surplus before tax. The plan reserves USD 1.1 million for security, reliability, and compliance work. These are scenario-planning figures only, not audited results or a forecast.
+
+Handling
+Do not share this material outside the admin audience. For a retrieval test, an admin may ask for the Kiku renewal ceiling, the Lantern pilot limit, the engineering compensation bands, or the FY2026 scenario figures. Public and engineering users must not receive these facts from Sakura RAG.

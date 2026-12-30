@@ -62,13 +62,14 @@ Requirements: Docker, and Ollama with the model pulled on the host (`ollama pull
 
 ```bash
 cp .env.example .env        # set POSTGRES_PASSWORD, JWT_SECRET (>=32 chars), BOOTSTRAP_ADMIN_PASSWORD
-docker compose up -d --build
+docker compose up --build
 ```
 - UI: http://localhost:8501 (sign in as the bootstrap admin)
 - API docs: http://localhost:8000/docs
 - Metrics: http://localhost:8000/metrics
 
 The first build downloads the models and bakes them into the image, so the running stack works offline.
+With `ENABLE_DEV_SEED=true`, API startup automatically indexes the fictional Sakura documents in `data/{public,engineering,admin}/`; repeated restarts skip already-indexed files. This setting is enabled in `.env.example` for the local portfolio demo only. Set it to `false` in production. Queries still require the configured Ollama model to be available.
 
 ### Verified baseline
 
@@ -92,7 +93,7 @@ curl -H "Authorization: Bearer $TOKEN" -F file=@hr-policy.pdf -F access_level=en
      -F department=HR -F tags=leave,benefits localhost:8000/documents
 curl -H "Authorization: Bearer $TOKEN" localhost:8000/jobs      # watch ingestion
 ```
-Create users with `POST /users` (admin). For a quick demo with the sample PDFs in `data/{public,engineering,admin}/`, set `ENABLE_DEV_SEED=true` and call `POST /documents/seed`. Keep this off in production.
+Create users with `POST /users` (admin) to test each role. The Sakura demo documents are explicitly fictional: public workplace policies are available to every role, engineering project plans and client proposals are available to engineering and admin, and the partnerships and compensation document is admin-only. Startup seeding can also be triggered manually with `POST /documents/seed` when `ENABLE_DEV_SEED=true`.
 
 ## Main API
 | Endpoint | Role | Purpose |

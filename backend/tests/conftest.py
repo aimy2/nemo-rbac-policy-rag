@@ -12,6 +12,7 @@ os.environ.update(
         "JWT_SECRET": "unit-test-secret-unit-test-secret-1234",
         "BOOTSTRAP_ADMIN_USERNAME": "admin",
         "BOOTSTRAP_ADMIN_PASSWORD": "admin-password-1",
+        "ENABLE_DEV_SEED": "false",
         "NEMO_GUARDRAILS_NO_USAGE_STATS": "1",
         "RATE_LIMIT_LOGIN": "1000/minute",
         "RATE_LIMIT_QUERY": "1000/minute",

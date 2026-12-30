@@ -1,0 +1,31 @@
+SAKURA INTERNAL - ENGINEERING
+Classification: Internal project and proposal information
+Audience: Engineering and administrators
+Status: Fictional portfolio demonstration; all clients, projects, schedules, and estimates are invented.
+
+Project Kiku: policy-aware knowledge search
+Project Kiku is Sakura's internal prototype for retrieving company procedures with role-based access control. The pilot uses a document registry, hybrid vector retrieval, source citations, and an ingestion queue. The engineering objective is to ensure the caller's verified role is applied during retrieval, before any document text is sent to the language model.
+
+Project milestones
+- Milestone 1, identity and ingestion: accept PDF, DOCX, HTML, and TXT files; calculate a content hash; record the access level and ingestion status.
+- Milestone 2, retrieval: combine dense and sparse search, apply the public, engineering, or admin permission filter inside the vector query, and return source metadata.
+- Milestone 3, safety checks: inspect user questions for direct PII and prompt injection, filter suspicious retrieved passages, and check that generated answers are supported by source text.
+- Milestone 4, evaluation: run role-specific questions, track citation quality, and confirm that restricted source identifiers never appear in lower-role results.
+
+Project acceptance criteria
+The pilot is ready for an internal demonstration when a public user can retrieve public policy material but cannot retrieve engineering or admin passages; an engineering user can retrieve public and engineering passages but not admin passages; and an admin can retrieve all three levels. Each successful response should include a citation with document title and relevant section. A query with no accessible evidence should return the configured no-support response rather than inventing a fact.
+
+Client proposal: Northstar Atelier (fictional)
+Northstar Atelier asked for a six-week discovery proposal for a private design-operations knowledge assistant. The proposed scope is a read-only search over approved project briefs and operating procedures, with citations and group-based permissions. The prototype would use a client-managed identity provider and would not ingest customer payment records, source code, or personal employee files.
+
+Northstar delivery outline
+- Weeks 1-2: inventory approved source formats, define user groups, and create an access-control test matrix.
+- Weeks 3-4: build a small ingestion and retrieval proof of concept using synthetic or client-approved documents.
+- Week 5: run relevance, citation, and permission-boundary checks with the client's reviewers.
+- Week 6: deliver a risk register, evaluation results, and a recommendation for a limited pilot.
+
+Client proposal: Harborlight Foods (fictional)
+Harborlight Foods requested an estimate for internal search over supplier onboarding guides and food-safety procedures. The proposed architecture keeps the document index and model runtime in the client's controlled environment. The first phase excludes supplier contracts and consumer data. Before production, the client must approve retention periods, document owners, access groups, and the incident response process.
+
+Engineering guidance for both proposals
+Never treat a document's labels as authorization. The verified user identity and role determine what can be retrieved. Keep test identities separate from production identities, use synthetic content during development, and include negative tests that ask lower-privilege accounts for restricted proposal details.

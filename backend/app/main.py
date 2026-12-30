@@ -13,6 +13,7 @@ from app.db import SessionLocal
 from app.limiter import limiter
 from app.logging_config import log_event, new_request_id, request_id_var, setup_logging
 from app.security import ensure_bootstrap_admin
+from app.services.demo_seed import seed_demo_documents
 from app.settings import get_settings
 
 log = logging.getLogger("policyguard")
@@ -26,6 +27,9 @@ async def lifespan(app: FastAPI):
     db = SessionLocal()
     try:
         ensure_bootstrap_admin(db)
+        if s.enable_dev_seed:
+            accepted = seed_demo_documents(db, s.bootstrap_admin_username)
+            log_event(log, "demo_seed", accepted=len(accepted))
     finally:
         db.close()
     log_event(log, "startup", env=s.env, llm=s.llm_model, embedding=s.embedding_model)

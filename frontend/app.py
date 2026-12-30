@@ -7,7 +7,19 @@ import streamlit as st
 API_URL = os.getenv("API_URL", "http://localhost:8000")
 ACCESS_LEVELS = ["public", "engineering", "admin"]
 
-st.set_page_config(page_title="PolicyGuard RAG", page_icon="🛡️", layout="wide")
+st.set_page_config(page_title="Sakura RAG", page_icon="🌸", layout="wide")
+st.markdown(
+    """
+    <style>
+    .block-container { max-width: 1320px; padding-top: 2.2rem; padding-bottom: 3rem; }
+    [data-testid="stSidebar"] { border-right: 1px solid #f0dce0; }
+    [data-testid="stChatMessage"] { border: 1px solid #f0e4e6; border-radius: 16px; }
+    .sakura-mark { color: #ad4963; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.12em; }
+    .sakura-card-title { color: #78374a; font-weight: 700; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 # ----------------------------------------------------------------------------- API helpers
@@ -37,12 +49,17 @@ def detail(r: httpx.Response) -> str:
 
 # ----------------------------------------------------------------------------- login
 def login_view():
-    st.title("🛡️ PolicyGuard RAG")
-    st.caption("Sign in to ask questions about your company's policy documents.")
-    with st.form("login"):
-        username = st.text_input("Username")
-        password = st.text_input("Password", type="password")
-        submitted = st.form_submit_button("Sign in")
+    _, center, _ = st.columns([0.7, 1, 0.7])
+    with center:
+        st.markdown('<p class="sakura-mark">PRIVATE COMPANY KNOWLEDGE</p>', unsafe_allow_html=True)
+        st.title("🌸 Sakura RAG")
+        st.caption("Grounded answers. Clear sources. Access that respects your role.")
+        with st.container(border=True):
+            st.subheader("Welcome back")
+            with st.form("login"):
+                username = st.text_input("Username")
+                password = st.text_input("Password", type="password")
+                submitted = st.form_submit_button("Sign in", type="primary", use_container_width=True)
     if submitted:
         r = httpx.post(f"{API_URL}/auth/login", data={"username": username, "password": password}, timeout=15)
         if r.status_code == 200:
@@ -63,8 +80,10 @@ role = st.session_state["role"]
 is_admin = role == "admin"
 
 with st.sidebar:
-    st.subheader("🛡️ PolicyGuard")
-    st.write(f"**{st.session_state['username']}** · role: `{role}`")
+    st.markdown("## 🌸 Sakura RAG")
+    st.caption("Private company knowledge")
+    st.write(f"**{st.session_state['username']}**")
+    st.caption(f"Workspace role · `{role}`")
     if st.button("Sign out"):
         st.session_state.clear()
         st.rerun()
@@ -73,10 +92,32 @@ with st.sidebar:
     for name, state in ready.json().get("checks", {}).items():
         st.write(("🟢" if state == "ok" else "🔴") + f" {name}")
 
+st.markdown('<p class="sakura-mark">ROLE-AWARE KNOWLEDGE WORKSPACE</p>', unsafe_allow_html=True)
+st.title("Sakura RAG")
+st.caption("Ask a question and explore the source passages your role is allowed to access.")
+st.divider()
+
 
 # ----------------------------------------------------------------------------- chat
 def chat_tab():
     st.session_state.setdefault("messages", [])
+    if not st.session_state["messages"]:
+        st.subheader("What would you like to know?")
+        st.caption("Answers are grounded in indexed company documents and include citations when available.")
+        cards = st.columns(3)
+        for column, title, description in zip(
+            cards,
+            ("🌸 Workplace policies", "🧩 Engineering projects", "🔒 Role-based access"),
+            (
+                "Find working hours, leave, holidays, and team structure.",
+                "Explore project plans and fictional client proposals.",
+                "Your role controls which source documents can be retrieved.",
+            ),
+        ):
+            with column:
+                with st.container(border=True):
+                    st.markdown(f'<div class="sakura-card-title">{title}</div>', unsafe_allow_html=True)
+                    st.caption(description)
     for m in st.session_state["messages"]:
         with st.chat_message(m["role"]):
             st.markdown(m["content"])
