@@ -5,9 +5,9 @@ A self-hosted, production-style RAG system for **internal company policy documen
 
 ## Screenshots
 
-<img width="1812" height="793" alt="PolicyGuard interface" src="https://github.com/user-attachments/assets/2a08e748-829a-4b59-ab1c-096e7d2a6744" />
+<img width="550" height="500" alt="image" src="https://github.com/user-attachments/assets/84ec58ec-e8b0-4fa4-a293-0bf0588caaf7" />
 
-<img width="1791" height="515" alt="PolicyGuard interface" src="https://github.com/user-attachments/assets/60eb4431-20e6-43bc-97ad-59274c523359" />
+
 
 ## Architecture
 
