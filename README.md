@@ -4,10 +4,9 @@
 A self-hosted, production-style RAG system for **internal company policy documents**. Admins upload PDF, DOCX, HTML, TXT or scanned files with a per-document access level. Employees ask questions and get grounded, cited answers. Access control is enforced inside the vector search, and NVIDIA NeMo Guardrails check every request. Nothing leaves your network: the LLM runs on Ollama (or any compatible local server) and all models run locally.
 
 ## Screenshots
+![Sakura RAG admin response with sources](docs/screenshots/sakura-admin-demo.png)
 
-<img width="550" height="500" alt="image" src="https://github.com/user-attachments/assets/84ec58ec-e8b0-4fa4-a293-0bf0588caaf7" />
-
-
+![Sakura RAG engineering role access-control response](docs/screenshots/sakura-engineering-access.png)
 
 ## Architecture
 
